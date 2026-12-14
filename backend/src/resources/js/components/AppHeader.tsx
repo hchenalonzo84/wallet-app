@@ -67,7 +67,7 @@ export function AppHeader() {
 
                 <nav
                     aria-label="Navegación principal"
-                    className="order-3 col-span-2 flex gap-6 lg:order-none lg:col-span-1"
+                    className="order-3 col-span-2 flex flex-wrap gap-x-6 gap-y-1 lg:order-none lg:col-span-1"
                 >
                     <NavLink
                         to="/"
@@ -83,6 +83,10 @@ export function AppHeader() {
                     >
                         Bolsillos
                     </NavLink>
+                    <NavLink to="/movements" className={navLinkClass}>Movimientos</NavLink>
+                    <NavLink to="/transfers" className={navLinkClass}>Transferencias</NavLink>
+                    <NavLink to="/reports" className={navLinkClass}>Reportes</NavLink>
+                    <NavLink to="/recurring-payments" className={navLinkClass}>Recurrentes</NavLink>
                 </nav>
 
                 <div className="flex min-w-0 items-center justify-end gap-4">
