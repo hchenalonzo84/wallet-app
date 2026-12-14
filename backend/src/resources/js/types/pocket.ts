@@ -2,6 +2,7 @@
 export interface Pocket {
     id: number;
     user_id: number;
+    wallet_id: number;
     name: string;
     description: string | null;
     is_active: boolean;
@@ -18,6 +19,7 @@ export interface PocketWithBalance extends Pocket {
 export interface CreatePocketPayload {
     name: string;
     description: string | null;
+    wallet_id: number;
 }
 
 // Campos que Laravel permite modificar.
@@ -36,7 +38,23 @@ export interface PocketResponse {
 // Respuesta del endpoint que calcula todos los saldos.
 export interface PocketBalancesResponse {
     data: PocketWithBalance[];
+    wallets: WalletWithBalance[];
     meta: {
         total_balance: string;
     };
+}
+
+export interface WalletWithBalance {
+    id: number;
+    user_id: number;
+    name: string;
+    description: string | null;
+    balance: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface CreateWalletPayload {
+    name: string;
+    description: string | null;
 }

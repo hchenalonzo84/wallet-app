@@ -11,7 +11,7 @@ import { Skeleton } from '../components/Skeleton';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { pocketService } from '../services/pockets';
 
-import type { PocketWithBalance } from '../types/pocket';
+import type { PocketWithBalance, WalletWithBalance } from '../types/pocket';
 
 // Formatea para presentación los importes calculados por Laravel.
 function formatCurrency(value: string): string {
@@ -29,7 +29,8 @@ export function HomePage() {
     useDocumentTitle('Resumen');
 
     const [pockets, setPockets] = useState<PocketWithBalance[]>([]);
-    const [totalBalance, setTotalBalance] = useState<string>('0.00');
+    const [wallets, setWallets] = useState<WalletWithBalance[]>([]);
+    const [selectedWalletId, setSelectedWalletId] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -41,7 +42,12 @@ export function HomePage() {
             const response = await pocketService.getBalances();
 
             setPockets(response.data);
-            setTotalBalance(response.meta.total_balance);
+            setWallets(response.wallets);
+            setSelectedWalletId((currentId) =>
+                response.wallets.some((wallet) => wallet.id === currentId)
+                    ? currentId
+                    : response.wallets[0]?.id ?? null,
+            );
         } catch {
             setLoadError(
                 'No fue posible cargar tu resumen financiero.',
@@ -55,7 +61,10 @@ export function HomePage() {
         void loadSummary();
     }, [loadSummary]);
 
-    const visiblePockets = pockets.slice(0, 4);
+    const selectedWallet = wallets.find((wallet) => wallet.id === selectedWalletId);
+    const visiblePockets = pockets
+        .filter((pocket) => pocket.wallet_id === selectedWalletId)
+        .slice(0, 4);
 
     return (
         <main className="app-shell">
@@ -81,9 +90,26 @@ export function HomePage() {
                         </h1>
 
                         <p className="max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-                            Revisa tu saldo consolidado y cómo está
-                            distribuido entre tus bolsillos.
+                            Revisa el saldo y los bolsillos de la cartera seleccionada.
                         </p>
+                    </div>
+
+                    <div className="mt-6 max-w-sm">
+                        <label htmlFor="summary-wallet" className="field-label">
+                            Cartera del resumen
+                        </label>
+                        <select
+                            id="summary-wallet"
+                            className="field-control"
+                            value={selectedWalletId ?? ''}
+                            disabled={isLoading || loadError !== null || wallets.length === 0}
+                            onChange={(event) => setSelectedWalletId(Number(event.target.value))}
+                        >
+                            {wallets.length === 0 && <option value="">Sin carteras</option>}
+                            {wallets.map((wallet) => (
+                                <option key={wallet.id} value={wallet.id}>{wallet.name}</option>
+                            ))}
+                        </select>
                     </div>
 
                     {loadError !== null && (
@@ -117,12 +143,12 @@ export function HomePage() {
                                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                                     <div>
                                         <p className="text-sm font-medium text-[var(--on-charcoal)]">
-                                            Saldo consolidado
+                                            Saldo de {selectedWallet?.name ?? 'la cartera'}
                                         </p>
 
                                         <p className="mt-1 max-w-md text-sm leading-6 text-[var(--on-charcoal-muted)]">
-                                            Suma calculada por Wallet App a partir
-                                            de los movimientos de todos tus bolsillos.
+                                            Calculado por Wallet App a partir de los
+                                            movimientos de esta cartera.
                                         </p>
                                     </div>
 
@@ -141,7 +167,7 @@ export function HomePage() {
                                         </div>
                                     ) : loadError === null ? (
                                         <p className="data-reveal break-words text-[clamp(2.4rem,7vw,5.5rem)] font-semibold leading-none tracking-[-0.065em] tabular-nums">
-                                            {formatCurrency(totalBalance)}
+                                            {formatCurrency(selectedWallet?.balance ?? '0.00')}
                                         </p>
                                     ) : (
                                         <p className="text-base text-[var(--on-charcoal-muted)]">
@@ -203,11 +229,11 @@ export function HomePage() {
                                 ) : visiblePockets.length === 0 ? (
                                     <div className="py-8">
                                         <p className="font-semibold">
-                                            Aún no tienes bolsillos
+                                            Esta cartera no tiene bolsillos
                                         </p>
 
                                         <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-                                            Crea uno para comenzar a organizar tu dinero.
+                                            Crea un bolsillo en esta cartera para comenzar.
                                         </p>
                                     </div>
                                 ) : (

@@ -3,6 +3,7 @@ import {
     useEffect,
     useRef,
     useState,
+    type FormEvent,
 } from 'react';
 
 import { AppHeader } from '../components/AppHeader';
@@ -11,17 +12,20 @@ import { PocketForm } from '../components/PocketForm';
 import { Skeleton } from '../components/Skeleton';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { HttpError } from '../services/http';
-import { pocketService } from '../services/pockets';
+import { pocketService, walletService } from '../services/pockets';
 
 import type {
     CreatePocketPayload,
     PocketWithBalance,
+    WalletWithBalance,
 } from '../types/pocket';
 
 interface LaravelErrorResponse {
     message?: unknown;
     errors?: unknown;
 }
+
+const POCKETS_PER_PAGE = 3;
 
 // Obtiene un mensaje legible desde los errores enviados por Laravel.
 function getErrorMessage(data: unknown): string | null {
@@ -71,6 +75,9 @@ export function PocketsPage() {
     useDocumentTitle('Bolsillos');
 
     const [pockets, setPockets] = useState<PocketWithBalance[]>([]);
+    const [wallets, setWallets] = useState<WalletWithBalance[]>([]);
+    const [expandedWalletIds, setExpandedWalletIds] = useState<number[] | null>(null);
+    const [walletPages, setWalletPages] = useState<Record<number, number>>({});
     const [totalBalance, setTotalBalance] = useState<string>('0.00');
 
     const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -79,6 +86,9 @@ export function PocketsPage() {
         useState<number | null>(null);
 
     const [isCreating, setIsCreating] = useState<boolean>(false);
+    const [isCreatingWallet, setIsCreatingWallet] = useState<boolean>(false);
+    const [walletName, setWalletName] = useState<string>('');
+    const [walletError, setWalletError] = useState<string | null>(null);
     const [editingPocket, setEditingPocket] =
         useState<PocketWithBalance | null>(null);
 
@@ -91,6 +101,7 @@ export function PocketsPage() {
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const formTriggerRef = useRef<HTMLButtonElement | null>(null);
     const deactivateTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const walletTriggerRef = useRef<HTMLButtonElement | null>(null);
 
     // Recarga los bolsillos y sus saldos desde Laravel.
     const loadPockets = useCallback(async (): Promise<void> => {
@@ -102,6 +113,10 @@ export function PocketsPage() {
             const response = await pocketService.getBalances();
 
             setPockets(response.data);
+            setWallets(response.wallets);
+            setExpandedWalletIds((current) => current ?? (
+                response.wallets[0] ? [response.wallets[0].id] : []
+            ));
             setTotalBalance(response.meta.total_balance);
         } catch {
             setPageError(
@@ -146,8 +161,39 @@ export function PocketsPage() {
             setSuccessMessage('Bolsillo creado correctamente.');
 
             await loadPockets();
+            setExpandedWalletIds((current) => [
+                ...new Set([...(current ?? []), payload.wallet_id]),
+            ]);
+            const pocketCount = pockets.filter(
+                (pocket) => pocket.wallet_id === payload.wallet_id,
+            ).length;
+            setWalletPages((current) => ({
+                ...current,
+                [payload.wallet_id]: Math.ceil((pocketCount + 1) / POCKETS_PER_PAGE),
+            }));
         } catch (error: unknown) {
             handleFormError(error);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleWalletCreate = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+        event.preventDefault();
+        setIsSubmitting(true);
+        setWalletError(null);
+        setSuccessMessage(null);
+
+        try {
+            await walletService.create({ name: walletName.trim(), description: null });
+            setIsCreatingWallet(false);
+            setWalletName('');
+            setSuccessMessage('Cartera creada correctamente.');
+            await loadPockets();
+        } catch (error: unknown) {
+            setWalletError(error instanceof HttpError
+                ? getErrorMessage(error.data) ?? 'No fue posible crear la cartera.'
+                : 'No fue posible crear la cartera.');
         } finally {
             setIsSubmitting(false);
         }
@@ -283,6 +329,14 @@ export function PocketsPage() {
         }
     };
 
+    const toggleWallet = (walletId: number): void => {
+        setExpandedWalletIds((current) =>
+            (current ?? []).includes(walletId)
+                ? (current ?? []).filter((id) => id !== walletId)
+                : [...(current ?? []), walletId],
+        );
+    };
+
     return (
         <main className="app-shell">
             <div className="mx-auto min-h-screen max-w-7xl px-4 py-4 sm:px-6 sm:py-8 lg:px-8">
@@ -308,18 +362,32 @@ export function PocketsPage() {
                             </h1>
 
                             <p className="mt-3 max-w-2xl leading-7 text-[var(--text-secondary)]">
-                                Organiza tu dinero en bolsillos virtuales.
+                                Agrupa tus bolsillos en carteras para organizar tu dinero.
                                 Los saldos se calculan a partir de tus movimientos.
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={(event) => openCreateForm(event.currentTarget)}
-                            className="button button-primary w-full sm:w-auto"
-                        >
-                            Crear bolsillo
-                        </button>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    walletTriggerRef.current = event.currentTarget;
+                                    setWalletError(null);
+                                    setIsCreatingWallet(true);
+                                }}
+                                className="button button-secondary w-full sm:w-auto"
+                            >
+                                Crear cartera
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isLoading || wallets.length === 0}
+                                onClick={(event) => openCreateForm(event.currentTarget)}
+                                className="button button-primary w-full sm:w-auto"
+                            >
+                                Crear bolsillo
+                            </button>
+                        </div>
                     </div>
 
                     <article
@@ -377,6 +445,46 @@ export function PocketsPage() {
                         </p>
                     )}
 
+                    {isCreatingWallet && (
+                        <section className="surface-raised mt-8 p-6 sm:p-8" aria-labelledby="new-wallet-title">
+                            <p className="eyebrow">Nueva cartera</p>
+                            <h2 id="new-wallet-title" className="mt-2 text-2xl font-semibold tracking-tight">
+                                Crear cartera
+                            </h2>
+                            <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                                Agrupa uno o más bolsillos en una misma cartera.
+                            </p>
+                            <form onSubmit={(event) => void handleWalletCreate(event)} className="mt-6 space-y-5">
+                                <div>
+                                    <label htmlFor="wallet-name" className="field-label">Nombre</label>
+                                    <input
+                                        id="wallet-name"
+                                        className="field-control"
+                                        required
+                                        maxLength={100}
+                                        autoFocus
+                                        disabled={isSubmitting}
+                                        value={walletName}
+                                        onChange={(event) => setWalletName(event.target.value)}
+                                        placeholder="Ej. Cuenta de ahorros"
+                                    />
+                                </div>
+                                {walletError && <p role="alert" className="status-message status-error">{walletError}</p>}
+                                <div className="flex flex-wrap gap-3">
+                                    <button type="button" disabled={isSubmitting} onClick={() => {
+                                        setIsCreatingWallet(false);
+                                        requestAnimationFrame(() => walletTriggerRef.current?.focus());
+                                    }} className="button button-secondary">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit" disabled={isSubmitting} className="button button-primary">
+                                        {isSubmitting ? 'Guardando…' : 'Crear cartera'}
+                                    </button>
+                                </div>
+                            </form>
+                        </section>
+                    )}
+
                     {(isCreating || editingPocket !== null) && (
                         <section className="surface-raised view-enter-delay mt-8 p-6 sm:p-8">
                             <p className="eyebrow">
@@ -398,6 +506,7 @@ export function PocketsPage() {
                                         ?? 'new-pocket'
                                     }
                                     pocket={editingPocket ?? undefined}
+                                    wallets={wallets}
                                     isSubmitting={isSubmitting}
                                     errorMessage={formError}
                                     onSubmit={
@@ -423,7 +532,7 @@ export function PocketsPage() {
                                     id="pocket-list-title"
                                     className="mt-1 text-2xl font-semibold tracking-tight"
                                 >
-                                    Todos los bolsillos
+                                    Carteras y bolsillos
                                 </h2>
                             </div>
 
@@ -463,24 +572,69 @@ export function PocketsPage() {
                             <div className="border border-[var(--border)] bg-[var(--surface)] p-8 text-sm text-[var(--text-secondary)]">
                                 Los bolsillos no están disponibles. Usa “Reintentar” para volver a cargarlos.
                             </div>
-                        ) : pockets.length === 0 ? (
+                        ) : wallets.length === 0 ? (
                             <div className="border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-10 text-center">
                                 <p className="mx-auto grid h-12 w-12 place-items-center bg-[var(--primary-soft)] text-xl font-bold text-[var(--primary)]">
                                     W
                                 </p>
 
                                 <h3 className="mt-5 text-lg font-semibold">
-                                    Todavía no tienes bolsillos
+                                    Todavía no tienes carteras
                                 </h3>
 
                                 <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-                                    Crea tu primer bolsillo para comenzar
+                                    Crea tu primera cartera para comenzar
                                     a organizar tus finanzas.
                                 </p>
                             </div>
                         ) : (
-                            <div className="surface-raised data-reveal divide-y divide-[var(--border)]">
-                                {pockets.map((pocket) => (
+                            <div className="space-y-6 data-reveal">
+                                {wallets.map((wallet) => {
+                                    const walletPockets = pockets.filter(
+                                        (pocket) => pocket.wallet_id === wallet.id,
+                                    );
+                                    const pageCount = Math.max(1, Math.ceil(walletPockets.length / POCKETS_PER_PAGE));
+                                    const currentPage = Math.min(walletPages[wallet.id] ?? 1, pageCount);
+                                    const isExpanded = (expandedWalletIds ?? []).includes(wallet.id);
+
+                                    return (
+                                    <section key={wallet.id} className="surface-raised" aria-labelledby={`wallet-${wallet.id}`}>
+                                        <div className="flex flex-col gap-2 border-b border-[var(--border)] bg-[var(--surface-soft)] p-6 sm:flex-row sm:items-end sm:justify-between">
+                                            <div>
+                                                <p className="eyebrow">Cartera</p>
+                                                <h3 id={`wallet-${wallet.id}`} className="mt-1 text-xl font-semibold">
+                                                    <button
+                                                        type="button"
+                                                        aria-expanded={isExpanded}
+                                                        aria-controls={`wallet-panel-${wallet.id}`}
+                                                        onClick={() => toggleWallet(wallet.id)}
+                                                        className="inline-flex min-h-11 items-center gap-3 text-left hover:text-[var(--primary-hover)]"
+                                                    >
+                                                        <svg aria-hidden="true" className={`h-4 w-4 shrink-0 text-[var(--primary)] transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} viewBox="0 0 16 16" fill="none">
+                                                            <path d="m6 3 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                                        </svg>
+                                                        {wallet.name}
+                                                    </button>
+                                                </h3>
+                                                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                                                    {walletPockets.length}{' '}
+                                                    {walletPockets.length === 1 ? 'bolsillo' : 'bolsillos'}
+                                                </p>
+                                            </div>
+                                            <p className="text-lg font-semibold tabular-nums">{formatCurrency(wallet.balance)}</p>
+                                        </div>
+                                        <div
+                                            id={`wallet-panel-${wallet.id}`}
+                                            className={`wallet-accordion ${isExpanded ? 'is-open' : ''}`}
+                                            aria-hidden={!isExpanded}
+                                            inert={!isExpanded}
+                                        >
+                                            <div className="wallet-accordion-inner">
+                                        {walletPockets.length === 0 && (
+                                            <p className="p-6 text-sm text-[var(--text-secondary)]">Esta cartera aún no tiene bolsillos.</p>
+                                        )}
+                                        <div className="divide-y divide-[var(--border)]">
+                                {walletPockets.slice((currentPage - 1) * POCKETS_PER_PAGE, currentPage * POCKETS_PER_PAGE).map((pocket) => (
                                     <article
                                         key={pocket.id}
                                         id={`pocket-${pocket.id}`}
@@ -492,9 +646,9 @@ export function PocketsPage() {
                                     >
                                         <div className="flex items-start justify-between gap-4">
                                             <div className="min-w-0">
-                                                <h3 className="text-lg font-semibold">
+                                                <h4 className="text-lg font-semibold">
                                                     {pocket.name}
-                                                </h3>
+                                                </h4>
 
                                                 <span
                                                     className={`mt-2 inline-flex min-h-7 items-center gap-2 px-2.5 text-xs font-semibold ${pocket.is_active
@@ -586,6 +740,37 @@ export function PocketsPage() {
                                         </div>
                                     </article>
                                 ))}
+                                        </div>
+                                        {walletPockets.length > POCKETS_PER_PAGE && (
+                                            <nav aria-label={`Páginas de ${wallet.name}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-6 py-4">
+                                                <p aria-live="polite" aria-atomic="true" className="text-sm text-[var(--text-secondary)] tabular-nums">
+                                                    Página {currentPage} de {pageCount}
+                                                </p>
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        type="button"
+                                                        disabled={currentPage === 1}
+                                                        onClick={() => setWalletPages((current) => ({ ...current, [wallet.id]: currentPage - 1 }))}
+                                                        className="button button-secondary"
+                                                    >
+                                                        Anterior
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={currentPage === pageCount}
+                                                        onClick={() => setWalletPages((current) => ({ ...current, [wallet.id]: currentPage + 1 }))}
+                                                        className="button button-secondary"
+                                                    >
+                                                        Siguiente
+                                                    </button>
+                                                </div>
+                                            </nav>
+                                        )}
+                                            </div>
+                                        </div>
+                                    </section>
+                                    );
+                                })}
                             </div>
                         )}
                     </section>
