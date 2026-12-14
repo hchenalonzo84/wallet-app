@@ -1,18 +1,18 @@
 # Estado operativo de Wallet App
 
-Estado actualizado: 2026-11-20. Describe archivos y Git locales; no certifica el estado de producción.
+Estado actualizado: 2026-12-13. Describe archivos y Git locales; no certifica el estado de producción.
 
 ## Estado funcional
 
 - Backend implementado: autenticación API/Sanctum y web/sesiones; bolsillos con desactivación lógica; movimientos de creación/consulta sin edición/eliminación; balances; transferencias internas; reportes por período; pagos recurrentes con procesamiento programado.
-- Web implementada en `backend/src/resources/js`: login, registro, Dashboard/Resumen protegido y gestión de bolsillos con saldo, creación, edición, desactivación y reactivación. Reutiliza `AppHeader`, `PocketForm`, `ConfirmDialog` (Radix), `ProtectedRoute`, servicios HTTP y `AuthProvider`.
-- El Dashboard consume `/api/balances`, presenta el saldo consolidado calculado por Laravel y hasta cuatro bolsillos reales. Movimientos, transferencias, reportes y pagos recurrentes permanecen subordinados como módulos en desarrollo, sin rutas/pantallas propias.
+- Web implementada en `backend/src/resources/js`: login, registro, Dashboard, bolsillos, movimientos, transferencias, reportes y pagos recurrentes. Reutiliza navegación, componentes, servicios HTTP y autenticación existentes.
+- El Dashboard consume `/api/balances`, presenta el saldo consolidado calculado por Laravel y hasta cuatro bolsillos reales. Las cuatro pantallas financieras nuevas consumen la API Laravel sin duplicar cálculos ni reglas financieras en React.
 - `web/` y `mobile/` contienen solo `.gitkeep`; no hay aplicación React Native/Expo implementada.
 
 ## Stack comprobado
 
 - `composer.json`: PHP `^8.3`, Laravel `^13.17`, Sanctum `^4.0`; `composer.lock`: Laravel **13.26.1**, Sanctum **4.3.3**. Imagen PHP **8.4.27-fpm-bookworm**, con BCMath y PDO PostgreSQL.
-- `package-lock.json`: React/React DOM **19.2.8**, TypeScript **7.0.2**, Vite **8.3.5**, Tailwind **4.3.3**, React Router DOM **7.18.3**, Radix Alert Dialog **1.2.1**. `tsconfig.json` tiene `strict: true`.
+- `package-lock.json`: React/React DOM **19.2.8**, TypeScript **7.0.2**, Vite **8.3.5**, Tailwind **4.3.3**, React Router DOM **7.18.7**, Radix Alert Dialog **1.2.1**. `tsconfig.json` tiene `strict: true`.
 - Dockerfiles/Compose: Node **26.12.1**, npm **12.0.2**, PostgreSQL **18.4-alpine3.24**, Nginx **1.30.6-alpine3.24**. Host observado: Node **26.13.0**, npm **11.20.0**, Compose **5.6.1**; la diferencia de Node/npm host-contenedor no requiere alineación.
 
 ## Arquitectura relevante
@@ -25,24 +25,24 @@ Estado actualizado: 2026-11-20. Describe archivos y Git locales; no certifica el
 
 ## Última funcionalidad terminada
 
-Refinamiento visual integral del frontend web en el árbol de trabajo de `feature/frontend-ui-refresh`: sistema visual claro mineral, autenticación, Dashboard/Resumen, Bolsillos, formularios, diálogo, navegación y estados de carga/error. Incluye skeletons estructurales con shimmer, `aria-busy`, transición al contenido, foco restaurado al cerrar el diálogo Radix y soporte para `prefers-reduced-motion`. No está confirmado ni integrado. La gestión web de bolsillos continúa siendo la última funcionalidad integrada en `main` (PR #31).
+Cuatro pantallas web nuevas para movimientos, transferencias, reportes y pagos recurrentes. Mantienen el sistema visual vigente y consumen los endpoints existentes.
 
 ## Estado Git
 
-- Ramas locales permanentes `dev`, `qa`, `main`, cada una con upstream `origin` correspondiente. El trabajo visual actual está en `feature/frontend-ui-refresh`, con cambios locales sin commit.
+- Ramas permanentes `dev`, `qa`, `main`, cada una con upstream `origin` correspondiente. La promoción sigue el flujo feature → dev → qa → main.
 - Flujo vigente: feature/chore branch → dev → qa → main → producción; QA exige suite completa. No se hizo commit, push, merge, PR ni despliegue durante el rediseño del Dashboard.
 
 ## Pendientes conocidos y discrepancias
 
 - README raíz desactualizado: declara planificación/inicialización y presenta React Native/Expo como aplicación; el backend y la web ya tienen funcionalidad y `mobile/` sigue vacío. README de Laravel es el del esqueleto, no documentación funcional de Wallet App. No se modificaron por quedar fuera del bootstrap.
-- Pantallas de movimientos, transferencias, reportes y recurrentes siguen pendientes según el inicio y router actuales; no se agrega backlog adicional.
+- Las cuatro pantallas financieras utilizan las rutas API existentes. El listado de movimientos aún devuelve todos los registros sin paginación; evaluar filtros/paginación al aumentar el volumen de datos.
 
 ## Validaciones recientes
 
 - Inspeccionados rutas, servicios, React, manifests/lockfiles, Docker, Git y pruebas. Existen pruebas Feature para autenticación API/web, registro web, bolsillos, movimientos, balances, transferencias, reportes y recurrentes/procesamiento/comando; no hay runner de tests frontend configurado en `package.json`.
 - PHPUnit fuerza PostgreSQL `wallet_app_testing` antes de iniciar Laravel; `TestCase` comprueba entorno/base y rechaza configuración cacheada. Las 25 pruebas pertinentes de autenticación/registro web, bolsillos y balances pasaron con 96 aserciones.
 - Login, Registro, Dashboard y Bolsillos se revisaron con Playwright en 1920×1080, 1366×768, 768×1024, 390×844 y 320×720, sin desbordamiento horizontal. También se comprobaron formulario, modal desktop/móvil, restauración de foco con Escape/Cancelar, skeletons desktop/móvil, error inicial/reintento y movimiento reducido.
-- Validaciones frontend finales: `npx tsc --noEmit`, `npm run build`, `npm audit` (0 vulnerabilidades) y `git diff --check`, todas correctas. Vite mantiene solo el aviso informativo de la dependencia opcional `fontaine` para fallbacks optimizados.
+- Validaciones frontend: `npx tsc --noEmit`, `npm run build`, `npm audit` (0 vulnerabilidades) y `git diff --check`, todas correctas. React Router y `ws` recibieron parches compatibles; Vite mantiene el aviso informativo de `fontaine` opcional.
 - Docker Compose está operativo con `api`, `database` (healthy), `frontend`, `nginx`, `pgadmin` y `scheduler`; solo se reinició `frontend` para refrescar Vite. No se tocaron datos ni volúmenes.
 - `npx skills list --agent codex` reconoce las tres skills locales vigentes: `ui-ux-pro-max`, `refactoring-ui` y `ux-heuristics`. UI UX Pro Max incluye su buscador local y datos; Python **3.15.2** está disponible.
 
