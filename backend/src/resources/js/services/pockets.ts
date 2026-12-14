@@ -1,5 +1,6 @@
 import type {
     CreatePocketPayload,
+    CreateWalletPayload,
     PocketBalancesResponse,
     PocketResponse,
     UpdatePocketPayload,
@@ -67,6 +68,17 @@ export const pocketService = {
     ): Promise<PocketResponse> {
         return pocketService.update(pocketId, {
             is_active: true,
+        });
+    },
+};
+
+export const walletService = {
+    async create(payload: CreateWalletPayload): Promise<void> {
+        await initializeCsrf();
+
+        await httpRequest('/api/wallets', {
+            method: 'POST',
+            body: JSON.stringify(payload),
         });
     },
 };

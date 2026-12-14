@@ -50,6 +50,24 @@ class BalanceController extends Controller
             );
         }
 
+        $wallets = $request->user()->wallets()->orderBy('id')->get();
+
+        foreach ($wallets as $wallet) {
+            $wallet->balance = '0.00';
+        }
+
+        foreach ($pockets as $pocket) {
+            $wallet = $wallets->firstWhere('id', $pocket->wallet_id);
+
+            if ($wallet !== null) {
+                $wallet->balance = bcadd(
+                    $wallet->balance,
+                    (string) $pocket->balance,
+                    2
+                );
+            }
+        }
+
         /*
          * Devuelve:
          * - data: lista de bolsillos con sus saldos.
@@ -57,6 +75,7 @@ class BalanceController extends Controller
          */
         return response()->json([
             'data' => $pockets,
+            'wallets' => $wallets,
             'meta' => [
                 'total_balance' => $totalBalance,
             ],

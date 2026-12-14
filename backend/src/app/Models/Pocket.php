@@ -15,12 +15,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'user_id',
+    'wallet_id',
     'name',
     'description',
     'is_active',
 ])]
 class Pocket extends Model
 {
+    protected static function booted(): void
+    {
+        static::creating(function (Pocket $pocket): void {
+            if ($pocket->wallet_id === null) {
+                $pocket->wallet_id = Wallet::query()
+                    ->where('user_id', $pocket->user_id)
+                    ->orderBy('id')
+                    ->value('id');
+            }
+        });
+    }
+
+    public function wallet(): BelongsTo
+    {
+        return $this->belongsTo(Wallet::class);
+    }
     /**
      * Usuario propietario del bolsillo.
      */
