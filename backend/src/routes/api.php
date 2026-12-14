@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\PocketController;
 use App\Http\Controllers\Api\RecurringPaymentController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TransferController;
+use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\HealthController;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +64,9 @@ Route::prefix('auth')->group(function () {
  * un usuario autenticado mediante Sanctum.
  */
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/wallets', [WalletController::class, 'index']);
+    Route::post('/wallets', [WalletController::class, 'store']);
+
     /*
      * CRUD de bolsillos virtuales.
      *

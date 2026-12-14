@@ -6,7 +6,7 @@ Estado actualizado: 2026-12-13. Describe archivos y Git locales; no certifica el
 
 - Backend implementado: autenticación API/Sanctum y web/sesiones; bolsillos con desactivación lógica; movimientos de creación/consulta sin edición/eliminación; balances; transferencias internas; reportes por período; pagos recurrentes con procesamiento programado.
 - Web implementada en `backend/src/resources/js`: login, registro, Dashboard, bolsillos, movimientos, transferencias, reportes y pagos recurrentes. Reutiliza navegación, componentes, servicios HTTP y autenticación existentes.
-- El Dashboard consume `/api/balances`, presenta el saldo consolidado calculado por Laravel y hasta cuatro bolsillos reales. Las cuatro pantallas financieras nuevas consumen la API Laravel sin duplicar cálculos ni reglas financieras en React.
+- El Dashboard consume `/api/balances` y presenta el saldo de la cartera seleccionada, calculado por Laravel, y hasta cuatro de sus bolsillos. Las cuatro pantallas financieras adicionales consumen la API Laravel sin duplicar cálculos ni reglas financieras en React.
 - `web/` y `mobile/` contienen solo `.gitkeep`; no hay aplicación React Native/Expo implementada.
 
 ## Stack comprobado
@@ -25,12 +25,14 @@ Estado actualizado: 2026-12-13. Describe archivos y Git locales; no certifica el
 
 ## Última funcionalidad terminada
 
-Cuatro pantallas web nuevas para movimientos, transferencias, reportes y pagos recurrentes. Mantienen el sistema visual vigente y consumen los endpoints existentes.
+Carteras lógicas por usuario: cada usuario nuevo recibe “Cartera Principal”; la migración crea esa cartera para los existentes y asigna sus bolsillos sin alterar movimientos. `pockets.wallet_id` es obligatorio y su clave foránea compuesta exige el mismo propietario. La API lista/crea carteras, acepta cartera al crear bolsillos y devuelve saldos por cartera calculados en Laravel. La web agrupa bolsillos por cartera y permite crear otra. La migración se aplicó solo a la base local `wallet_app`; producción requiere migración manual al desplegar.
+
+- El Resumen web permite elegir una cartera y presenta únicamente su saldo calculado por Laravel y sus primeros cuatro bolsillos. En Bolsillos, cada cartera se expande o contrae con animación y muestra tres bolsillos por página, con controles independientes. La animación respeta movimiento reducido.
 
 ## Estado Git
 
 - Ramas permanentes `dev`, `qa`, `main`, cada una con upstream `origin` correspondiente. La promoción sigue el flujo feature → dev → qa → main.
-- Flujo vigente: feature/chore branch → dev → qa → main → producción; QA exige suite completa. No se hizo commit, push, merge, PR ni despliegue durante el rediseño del Dashboard.
+- La rama temporal `feature/financial-web-modules`, integrada en `main`, se eliminó localmente y en `origin` por solicitud expresa. La jerarquía de carteras se desarrolló en `feature/wallet-pocket-hierarchy` desde `dev`.
 
 ## Pendientes conocidos y discrepancias
 
@@ -38,6 +40,9 @@ Cuatro pantallas web nuevas para movimientos, transferencias, reportes y pagos r
 - Las cuatro pantallas financieras utilizan las rutas API existentes. El listado de movimientos aún devuelve todos los registros sin paginación; evaluar filtros/paginación al aumentar el volumen de datos.
 
 ## Validaciones recientes
+
+- Nueva jerarquía: 87 pruebas Laravel y 370 aserciones correctas en `wallet_app_testing`, incluida prueba de backfill de bolsillos existentes. TypeScript, build Vite, `npm audit` (0 vulnerabilidades) y `git diff --check` correctos. Playwright comprobó agrupación de “Cartera Principal” con dos bolsillos en escritorio/móvil usando respuestas simuladas, formulario y ausencia de desbordamiento horizontal. Docker Compose operativo.
+- Refinamiento frontend de la jerarquía: TypeScript y build correctos; Playwright con dos carteras y siete bolsillos simulados comprobó filtro de saldo/lista, apertura/cierre, páginas 1 y 2, teclado, móvil de 390 px y movimiento reducido. Se reinició solo `frontend` para refrescar CSS de Vite.
 
 - Inspeccionados rutas, servicios, React, manifests/lockfiles, Docker, Git y pruebas. Existen pruebas Feature para autenticación API/web, registro web, bolsillos, movimientos, balances, transferencias, reportes y recurrentes/procesamiento/comando; no hay runner de tests frontend configurado en `package.json`.
 - PHPUnit fuerza PostgreSQL `wallet_app_testing` antes de iniciar Laravel; `TestCase` comprueba entorno/base y rechaza configuración cacheada. Las 25 pruebas pertinentes de autenticación/registro web, bolsillos y balances pasaron con 96 aserciones.

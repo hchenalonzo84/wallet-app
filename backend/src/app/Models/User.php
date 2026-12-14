@@ -44,6 +44,18 @@ class User extends Authenticatable
      */
     use HasApiTokens, HasFactory, Notifiable;
 
+    protected static function booted(): void
+    {
+        static::created(function (User $user): void {
+            $user->wallets()->create(['name' => 'Cartera Principal']);
+        });
+    }
+
+    public function wallets(): HasMany
+    {
+        return $this->hasMany(Wallet::class);
+    }
+
     /**
      * Bolsillos virtuales pertenecientes al usuario.
      */
