@@ -6,10 +6,12 @@ import {
 import type {
     CreatePocketPayload,
     Pocket,
+    WalletWithBalance,
 } from '../types/pocket';
 
 interface PocketFormProps {
     pocket?: Pocket;
+    wallets: WalletWithBalance[];
     isSubmitting: boolean;
     errorMessage: string | null;
     onSubmit: (payload: CreatePocketPayload) => Promise<void>;
@@ -21,6 +23,7 @@ interface PocketFormProps {
  */
 export function PocketForm({
     pocket,
+    wallets,
     isSubmitting,
     errorMessage,
     onSubmit,
@@ -34,6 +37,10 @@ export function PocketForm({
         pocket?.description ?? '',
     );
 
+    const [walletId, setWalletId] = useState<number>(
+        pocket?.wallet_id ?? wallets[0]?.id ?? 0,
+    );
+
     const isEditing = pocket !== undefined;
 
     const handleSubmit = async (
@@ -45,6 +52,7 @@ export function PocketForm({
 
         await onSubmit({
             name: name.trim(),
+            wallet_id: walletId,
             description:
                 normalizedDescription === ''
                     ? null
@@ -60,6 +68,38 @@ export function PocketForm({
                 ? 'pocket-form-error'
                 : undefined}
         >
+            <div>
+                {isEditing ? (
+                    <>
+                        <p className="field-label">Cartera</p>
+                        <p className="field-control flex items-center">
+                            {wallets.find((wallet) => wallet.id === walletId)?.name
+                                ?? 'Cartera no disponible'}
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <label htmlFor="pocket-wallet" className="field-label">
+                            Cartera
+                        </label>
+                        <select
+                            id="pocket-wallet"
+                            required
+                            value={walletId || ''}
+                            disabled={isSubmitting || wallets.length === 0}
+                            onChange={(event) => setWalletId(Number(event.target.value))}
+                            className="field-control"
+                        >
+                            {wallets.map((wallet) => (
+                                <option key={wallet.id} value={wallet.id}>
+                                    {wallet.name}
+                                </option>
+                            ))}
+                        </select>
+                    </>
+                )}
+            </div>
+
             <div>
                 <label
                     htmlFor="pocket-name"

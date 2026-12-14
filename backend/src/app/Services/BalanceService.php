@@ -97,6 +97,7 @@ class BalanceService
             ->select([
                 'pockets.id',
                 'pockets.user_id',
+                'pockets.wallet_id',
                 'pockets.name',
                 'pockets.description',
                 'pockets.is_active',
@@ -159,6 +160,7 @@ class BalanceService
             ->groupBy([
                 'pockets.id',
                 'pockets.user_id',
+                'pockets.wallet_id',
                 'pockets.name',
                 'pockets.description',
                 'pockets.is_active',

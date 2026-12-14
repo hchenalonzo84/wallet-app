@@ -44,6 +44,14 @@ class StorePocketRequest extends FormRequest
                 'max:500',
             ],
 
+            'wallet_id' => [
+                'sometimes',
+                'required',
+                'integer',
+                Rule::exists('wallets', 'id')
+                    ->where('user_id', $this->user()->id),
+            ],
+
             'is_active' => [
                 'sometimes',
                 'boolean',
